@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # Prints SKIPPED for a path the machine has no instructions for.
+      - run: cargo test -- --nocapture
+      - run: cargo test --release
+      - name: No panics, no allocation
+        if: runner.os == 'Linux'
+        run: scripts/check-no-panic.sh
+
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No dependencies
+        run: |
+          cargo tree --edges all --target all --all-features | tee tree.txt
+          test "$(wc -l < tree.txt)" -eq 1
+      - name: Oldest supported Rust
+        run: rustup toolchain install 1.89 --profile minimal && cargo +1.89 test
+      - name: Processors without a CRC path
+        run: |
+          rustup target add i686-unknown-linux-gnu
+          cargo clippy --target i686-unknown-linux-gnu -- -D warnings
+      - name: Same answers as the crc32c crate
+        run: cargo run --release
+        working-directory: bench
+
+  miri:
+    strategy:
+      fail-fast: false
+      matrix:
+        features: ["", "+sse4.2,+pclmulqdq", "+sse4.2,+pclmulqdq,+avx512f,+vpclmulqdq"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal -c miri,rust-src
+      - run: cargo +nightly miri test --lib --tests
+        env:
+          RUSTFLAGS: ${{ matrix.features && format('-C target-feature={0}', matrix.features) || '' }}
