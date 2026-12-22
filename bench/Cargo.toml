@@ -1,0 +1,13 @@
+[package]
+name = "bytesum-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bytesum = { path = ".." }
+# The crate this one replaces, here only to compare against.
+crc32c = "0.6"
+
+[profile.release]
+codegen-units = 1
