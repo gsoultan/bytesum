@@ -10,11 +10,11 @@ use core::arch::aarch64::*;
 use std::arch::is_aarch64_feature_detected;
 
 /// Where folding overtakes the three-stream path.
-const WIDE_FROM: usize = 512;
+const WIDE_FROM: usize = 256;
 
 /// How many 16-byte lanes are folded side by side. Enough of them keep every
 /// vector unit busy while earlier folds finish.
-const LANES: usize = 12;
+const LANES: usize = 16;
 
 /// Runs `data` through the register on the fastest path this processor has.
 #[inline]
@@ -36,7 +36,7 @@ pub(super) fn update(state: u32, data: &[u8]) -> u32 {
 }
 
 /// Folding pays only where several `pmull`s can start every cycle, as on Apple's
-/// processors. An Arm Neoverse server ran it slower than three streams.
+/// processors. An ARM server ran it slower than three streams.
 ///
 /// `sha3` is Rust's name for the feature that includes `eor3`.
 fn has_wide() -> bool {

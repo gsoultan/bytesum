@@ -29,27 +29,27 @@ every machine.
 |---|---|---|---|
 | x86-64 with AVX-512 and VPCLMULQDQ | `crc32` | three `crc32` streams | 256-byte folding |
 | x86-64 with SSE4.2 and PCLMULQDQ | `crc32` | three `crc32` streams | same |
-| 64-bit ARM with CRC and PMULL | `crc32cx` | three `crc32cx` streams | same |
+| Apple silicon | `crc32cx` | three `crc32cx` streams | 256-byte folding |
+| other 64-bit ARM with CRC and PMULL | `crc32cx` | three `crc32cx` streams | same |
 | anything else | tables, in safe Rust | same | same |
 
 ## Speed
 
-Nanoseconds per call on one core of an Intel Xeon at 2.1 GHz with AVX-512,
-against version 0.6.9 of the `crc32c` crate. Each call waits for the previous one.
+GB/s on one core, with version 0.6.9 of the `crc32c` crate in brackets. Each call
+waits for the previous one.
 
-| Bytes | bytesum | `crc32c` 0.6 | Faster by | bytesum rate |
-|---:|---:|---:|---:|---:|
-| 8 | 3.0 | 6.5 | 2.1x | 2.6 GB/s |
-| 64 | 6.3 | 7.2 | 1.2x | 10 GB/s |
-| 256 | 11.9 | 30.4 | 2.6x | 22 GB/s |
-| 1 KiB | 16.4 | 67.5 | 4.1x | 62 GB/s |
-| 16 KiB | 176 | 809 | 4.6x | 93 GB/s |
-| 1 MiB | 17,377 | 44,498 | 2.6x | 60 GB/s |
-| 32 MiB | 1,501,800 | 1,623,826 | 1.1x | 22 GB/s |
+| Bytes | Apple M5 Pro | Intel Xeon, AVX-512 | ARM server |
+|---:|---:|---:|---:|
+| 8 | 7.4 (2.5) | 2.6 (1.2) | 4.5 (0.8) |
+| 64 | 12.3 (11.3) | 10.2 (8.9) | 16.4 (4.6) |
+| 256 | 22.2 (12.0) | 21.6 (8.4) | 18.2 (7.4) |
+| 1 KiB | 67.7 (22.0) | 62.5 (15.2) | 24.4 (11.2) |
+| 16 KiB | 91.0 (29.4) | 93.2 (20.3) | 26.7 (13.6) |
+| 1 MiB | 97.0 (36.4) | 60.3 (23.6) | 25.6 (15.3) |
+| 32 MiB | 92.6 (33.7) | 22.3 (20.7) | 25.6 (15.4) |
 
-Past the size of the processor's cache, both wait for memory. Processors
-without AVX-512, and ARM, have not been measured; there the method is close to
-the old crate's, so expect similar speed on large data. To measure your own
+The ARM server is the shared machine CI runs on. x86-64 processors without
+AVX-512 have not been measured on their own hardware. To measure your own
 machine, run `cargo run --release` in `bench/`.
 
 ## What is checked
@@ -63,8 +63,9 @@ CI runs these on every change:
 - **No panics and no allocation**: `scripts/check-no-panic.sh` fails if the
   optimized library calls anything outside itself except the processor feature
   lookup. A test with a counting allocator checks allocation again at run time.
-- **Memory safety**: Miri runs the tests on the portable, SSE4.2 and AVX-512
-  paths. `unsafe` is used only to load 64-byte blocks from fixed-size arrays and
+- **Memory safety**: Miri runs the tests on every path except Apple's folding,
+  which uses an instruction Miri does not know yet. `unsafe` is used only to
+  load 16-byte or 64-byte blocks from fixed-size arrays and
   to call code for a feature after checking for it.
 - **No dependencies**: the build fails if one is added.
 
