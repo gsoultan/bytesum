@@ -7,7 +7,7 @@
 //! - From [`WIDE_FROM`] bytes, with AVX-512 and `vpclmulqdq`: 256 bytes are
 //!   folded onto the next 256 with carry-less multiplications.
 
-use super::poly::{JOIN, MAX_STEPS, x_to_the};
+use super::poly::{JOIN, MAX_STEPS, fold_by};
 use super::portable;
 use core::arch::x86_64::*;
 use std::is_x86_feature_detected;
@@ -91,19 +91,11 @@ fn multiply(state: u64, by: u32) -> __m128i {
     _mm_clmulepi64_si128::<0>(_mm_cvtsi64_si128(state as i64), _mm_cvtsi64_si128(i64::from(by)))
 }
 
-/// The constants that move a 128-bit lane over `bits` bits, as (low, high)
-/// halves. The low half holds the higher powers, 64 above the high half's.
-/// One is taken off because the reflected product comes out times x.
-#[allow(clippy::arithmetic_side_effects)] // Runs only at compile time.
-const fn fold_by(bits: u32) -> (i64, i64) {
-    (((x_to_the(bits + 63) as u64) << 32) as i64, ((x_to_the(bits - 1) as u64) << 32) as i64)
-}
-
-const OVER_256_BYTES: (i64, i64) = fold_by(2048);
-const OVER_64_BYTES: (i64, i64) = fold_by(512);
-const OVER_48_BYTES: (i64, i64) = fold_by(384);
-const OVER_32_BYTES: (i64, i64) = fold_by(256);
-const OVER_16_BYTES: (i64, i64) = fold_by(128);
+const OVER_256_BYTES: (u64, u64) = fold_by(2048);
+const OVER_64_BYTES: (u64, u64) = fold_by(512);
+const OVER_48_BYTES: (u64, u64) = fold_by(384);
+const OVER_32_BYTES: (u64, u64) = fold_by(256);
+const OVER_16_BYTES: (u64, u64) = fold_by(128);
 
 /// Folds 256 bytes at a time. Data under 256 bytes goes to `three_streams`.
 #[target_feature(enable = "sse4.2,pclmulqdq,avx512f,vpclmulqdq")]
@@ -116,7 +108,12 @@ fn wide(state: u32, data: &[u8]) -> u32 {
     // The register so far belongs on top of the first four bytes.
     x0 = _mm512_xor_si512(x0, _mm512_zextsi128_si512(_mm_cvtsi32_si128(state as i32)));
 
-    let by = _mm512_set4_epi64(OVER_256_BYTES.1, OVER_256_BYTES.0, OVER_256_BYTES.1, OVER_256_BYTES.0);
+    let by = _mm512_set4_epi64(
+        OVER_256_BYTES.1 as i64,
+        OVER_256_BYTES.0 as i64,
+        OVER_256_BYTES.1 as i64,
+        OVER_256_BYTES.0 as i64,
+    );
     for block in blocks {
         let [y0, y1, y2, y3] = load(block);
         x0 = fold(x0, by, y0);
@@ -125,7 +122,12 @@ fn wide(state: u32, data: &[u8]) -> u32 {
         x3 = fold(x3, by, y3);
     }
 
-    let by = _mm512_set4_epi64(OVER_64_BYTES.1, OVER_64_BYTES.0, OVER_64_BYTES.1, OVER_64_BYTES.0);
+    let by = _mm512_set4_epi64(
+        OVER_64_BYTES.1 as i64,
+        OVER_64_BYTES.0 as i64,
+        OVER_64_BYTES.1 as i64,
+        OVER_64_BYTES.0 as i64,
+    );
     let mut x = fold(fold(fold(x0, by, x1), by, x2), by, x3);
     let (blocks, rest) = rest.as_chunks::<64>();
     for block in blocks {
@@ -137,12 +139,12 @@ fn wide(state: u32, data: &[u8]) -> u32 {
     let by = _mm512_set_epi64(
         0,
         0,
-        OVER_16_BYTES.1,
-        OVER_16_BYTES.0,
-        OVER_32_BYTES.1,
-        OVER_32_BYTES.0,
-        OVER_48_BYTES.1,
-        OVER_48_BYTES.0,
+        OVER_16_BYTES.1 as i64,
+        OVER_16_BYTES.0 as i64,
+        OVER_32_BYTES.1 as i64,
+        OVER_32_BYTES.0 as i64,
+        OVER_48_BYTES.1 as i64,
+        OVER_48_BYTES.0 as i64,
     );
     let moved = fold(x, by, _mm512_maskz_mov_epi64(0b1100_0000, x));
     let half = _mm256_xor_si256(_mm512_castsi512_si256(moved), _mm512_extracti64x4_epi64::<1>(moved));

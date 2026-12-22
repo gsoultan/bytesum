@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -29,6 +30,9 @@ jobs:
       - name: No panics, no allocation
         if: runner.os == 'Linux'
         run: scripts/check-no-panic.sh
+      - name: Same answers as the crc32c crate, and speed against it
+        run: cargo run --release
+        working-directory: bench
 
   checks:
     runs-on: ubuntu-latest
@@ -44,9 +48,6 @@ jobs:
         run: |
           rustup target add i686-unknown-linux-gnu
           cargo clippy --target i686-unknown-linux-gnu -- -D warnings
-      - name: Same answers as the crc32c crate
-        run: cargo run --release
-        working-directory: bench
 
   miri:
     strategy:

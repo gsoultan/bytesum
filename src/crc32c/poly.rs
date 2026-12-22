@@ -43,7 +43,7 @@ static SQUARES: [u32; 64] = {
 };
 
 /// x^n mod P.
-pub(super) const fn x_to_the(mut n: u32) -> u32 {
+const fn x_to_the(mut n: u32) -> u32 {
     let (mut result, mut square) = (ONE, ONE >> 1);
     while n != 0 {
         if n & 1 == 1 {
@@ -93,3 +93,15 @@ pub(super) static JOIN: [(u32, u32); MAX_STEPS] = {
     }
     table
 };
+
+/// The constants that move 128 bits of data over the next `bits` bits, as
+/// (low, high) halves, for folding with 64-bit carry-less multiplications.
+///
+/// The low half of the data holds the earlier bytes, whose powers are 64 above
+/// the high half's. One is taken off because the product of two reflected
+/// polynomials comes out times x.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[allow(clippy::arithmetic_side_effects)] // Runs only at compile time.
+pub(super) const fn fold_by(bits: u32) -> (u64, u64) {
+    ((x_to_the(bits + 63) as u64) << 32, (x_to_the(bits - 1) as u64) << 32)
+}
