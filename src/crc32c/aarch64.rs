@@ -35,9 +35,12 @@ pub(super) fn update(state: u32, data: &[u8]) -> u32 {
     unsafe { three_streams(state, data) }
 }
 
+/// Folding pays only where several `pmull`s can start every cycle, as on Apple's
+/// processors. An Arm Neoverse server ran it slower than three streams.
+///
 /// `sha3` is Rust's name for the feature that includes `eor3`.
 fn has_wide() -> bool {
-    is_aarch64_feature_detected!("sha3")
+    cfg!(target_vendor = "apple") && is_aarch64_feature_detected!("sha3")
 }
 
 /// One stream, for short data and for what the other path leaves over.
@@ -178,7 +181,10 @@ mod tests {
 
     #[test]
     fn wide_path_matches_the_definition() {
-        if is_aarch64_feature_detected!("crc") && is_aarch64_feature_detected!("aes") && has_wide() {
+        if is_aarch64_feature_detected!("crc")
+            && is_aarch64_feature_detected!("aes")
+            && is_aarch64_feature_detected!("sha3")
+        {
             // SAFETY: the features were just checked.
             testing::check(|state, data| unsafe { wide(state, data) });
         } else {

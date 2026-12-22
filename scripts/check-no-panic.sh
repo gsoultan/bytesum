@@ -12,7 +12,7 @@ rustc --edition 2024 --crate-name bytesum --crate-type rlib --target "$target" \
     -C opt-level=3 -C codegen-units=1 --emit "obj=$object" src/lib.rs
 defined=$(nm "$object" | grep -c ' [Tt] .*crc32c' || true)
 [ "$defined" -gt 0 ] || { echo "the object holds no CRC code, so this proves nothing" >&2; exit 1; }
-outside=$(nm -u "$object" | sed -n 's/^ *U //p' | sort -u | grep -v 'std_detect' || true)
+outside=$(nm "$object" | sed -n 's/^ *U //p' | sort -u | grep -v 'std_detect' || true)
 if [ -n "$outside" ]; then
     echo "the library calls code outside itself:" >&2
     echo "$outside" >&2

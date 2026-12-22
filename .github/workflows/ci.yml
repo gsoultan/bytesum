@@ -28,7 +28,7 @@ jobs:
       - run: cargo test -- --nocapture
       - run: cargo test --release
       - name: No panics, no allocation
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
         run: scripts/check-no-panic.sh
       - name: Same answers as the crc32c crate, and speed against it
         run: cargo run --release
@@ -53,11 +53,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        target: [x86_64-unknown-linux-gnu]
         features: ["", "+sse4.2,+pclmulqdq", "+sse4.2,+pclmulqdq,+avx512f,+vpclmulqdq"]
+        # Miri does not know EOR3 yet, so Apple's folding path is left out.
+        include:
+          - target: aarch64-unknown-linux-gnu
+            features: "+crc,+aes"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal -c miri,rust-src
-      - run: cargo +nightly miri test --lib --tests
+      - run: rustup toolchain install nightly --profile minimal -c miri,rust-src -t ${{ matrix.target }}
+      - run: cargo +nightly miri test --target ${{ matrix.target }} --lib --tests
         env:
           RUSTFLAGS: ${{ matrix.features && format('-C target-feature={0}', matrix.features) || '' }}
