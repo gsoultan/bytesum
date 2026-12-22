@@ -8,7 +8,9 @@ license = "MIT OR Apache-2.0"
 description = "Fast checksums with no dependencies: CRC-32C on the processor's own instructions"
 repository = "https://github.com/gsoultan/bytesum"
 readme = "README.md"
-publish = false
+keywords = ["crc", "crc32c", "castagnoli", "checksum", "simd"]
+categories = ["algorithms"]
+exclude = [".github", "scripts", "clippy.toml", "rustfmt.toml"]
 
 # Rule for this crate: no dependencies of any kind. CI checks it.
 [dependencies]

@@ -3,6 +3,11 @@
 Fast checksums for Rust with no dependencies. It is shared by gio, pact and
 TalusDB, and holds CRC-32C today. CRC-32 and CRC-64/NVME are planned.
 
+```toml
+[dependencies]
+bytesum = "0.1"
+```
+
 ```rust
 let crc = bytesum::crc32c(b"123456789");
 
@@ -68,6 +73,17 @@ CI runs these on every change:
   load 16-byte or 64-byte blocks from fixed-size arrays and
   to call code for a feature after checking for it.
 - **No dependencies**: the build fails if one is added.
+
+## Releasing
+
+Set the version in `Cargo.toml` and in `Cargo.lock`, merge to `main`, then push
+a matching tag:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+GitHub Actions checks the tag, runs every check above and publishes to crates.io.
 
 ## License
 
